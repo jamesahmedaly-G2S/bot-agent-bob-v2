@@ -1,0 +1,7 @@
+feedparser>=6.0
+requests>=2.31
+PyYAML>=6.0
+# optionnel : serveur MCP pour agents
+mcp[cli]>=1.2
+# tests
+pytest>=8.0

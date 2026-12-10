@@ -1,0 +1,189 @@
+# =====================================================================
+#  Veille "prospection RH — audit de fiches de paie"
+#  Lancement : python -m veille -c config/prospection_rh.yaml -v run
+#
+#  Deux familles de sujets :
+#   A. SIGNAUX ENTREPRISE  -> des sociétés précises qui ont (ou vont avoir)
+#      un risque paie : ce sont tes prospects.
+#   B. CONTEXTE RÉGLEMENTAIRE -> les changements qui créent le besoin d'audit :
+#      ce sont tes arguments commerciaux et ton contenu LinkedIn / newsletter.
+# =====================================================================
+
+settings:
+  db_path: data/prospection_rh.db
+  export_path: data/prospection_rh_latest.json
+  lang: fr
+  country: FR
+  max_age_hours: 72
+  min_score: 1.0
+  half_life_hours: 48
+  notify: [stdout]
+
+sources:
+  gdelt:
+    timespan: 3d
+    sourcelang: french
+    max_records: 50
+  google_news:
+    when: 3d
+
+topics:
+  # ------------------------------------------------------------------
+  # A. SIGNAUX ENTREPRISE (prospects)
+  # ------------------------------------------------------------------
+
+  # Le signal le plus chaud : l'entreprise vient de se faire épingler sur sa paie.
+  - id: litiges_paie
+    name: "🔥 Litiges & redressements paie"
+    queries:
+      - '"redressement URSSAF" entreprise'
+      - '"rappel de salaires" condamnée'
+      - '"erreur de paie" salariés'
+      - 'prud''hommes "heures supplémentaires" condamnée'
+      - '"salaires non versés" OR "retard de paie" OR "bug de paie"'
+    sources: [google_news, gdelt]
+    boost:
+      redressement: 2
+      URSSAF: 1.5
+      rappel de salaires: 2
+      erreur de paie: 2
+      bug: 1.5
+      condamnée: 1
+      prud'hommes: 1
+      heures supplémentaires: 1
+      convention collective: 1
+    exclude: [fonction publique, footballeur, joueur, ministre]
+
+  # Rachat / fusion = deux paies à harmoniser (statuts, conventions, primes).
+  - id: fusions_acquisitions
+    name: "🤝 Rachats & fusions (harmonisation paie)"
+    queries:
+      - 'rachète PME salariés'
+      - '"acquisition" entreprise "salariés" France'
+      - '"fusion" entreprises "salariés" harmonisation'
+      - '"reprise" société "salariés repris"'
+    sources: [google_news, gdelt]
+    must_any: [salariés, collaborateurs, effectif, employés]
+    boost:
+      harmonisation: 2
+      convention collective: 2
+      statut: 1
+      PME: 1.5
+      ETI: 1.5
+      salariés repris: 2
+    exclude: [football, mercato, bourse de, cryptomonnaie]
+
+  # Croissance rapide = la paie suit mal (nouvelles primes, nouveaux sites...).
+  - id: croissance_recrutement
+    name: "📈 Croissance & recrutements massifs"
+    queries:
+      - 'PME "recrute" "postes" 2027'
+      - '"lève" millions "recrutements" startup'
+      - '"nouveau site" "emplois" ouverture usine'
+      - '"s''implante" "embauches"'
+    sources: [google_news, gdelt]
+    boost:
+      recrute: 1.5
+      embauches: 1.5
+      postes: 1
+      PME: 1.5
+      ETI: 1.5
+      nouveau site: 1
+      levée de fonds: 1
+    exclude: [fonction publique, armée, gendarmerie, concours]
+
+  # Changement d'outil ou de prestataire = moment idéal pour un audit avant/après.
+  - id: changement_outil_paie
+    name: "🔄 Migration logiciel / externalisation paie"
+    queries:
+      - '"logiciel de paie" migration entreprise'
+      - '"externalisation de la paie"'
+      - '"SIRH" déploiement groupe'
+      - '"nouveau logiciel de paie" OR "changement de logiciel de paie"'
+    sources: [google_news, gdelt]
+    boost:
+      migration: 2
+      externalisation: 2
+      déploiement: 1.5
+      SIRH: 1
+      paie: 1
+
+  # ------------------------------------------------------------------
+  # B. CONTEXTE RÉGLEMENTAIRE (arguments + contenu)
+  # ------------------------------------------------------------------
+
+  # Projet de loi de transposition présenté le 10/09/2026, examen parlementaire
+  # en cours : très bon argument pour un audit (écarts, catégorisation des emplois).
+  - id: transparence_salariale
+    name: "⚖️ Transparence salariale (directive UE 2023/970)"
+    queries:
+      - 'transparence salariale projet de loi'
+      - '"transparence des rémunérations" entreprises'
+      - '"écart de rémunération" femmes hommes obligation'
+      - '"index égalité" refonte'
+    sources: [google_news, gdelt]
+    boost:
+      projet de loi: 2
+      Parlement: 1.5
+      Sénat: 1.5
+      Assemblée: 1.5
+      sanction: 2
+      catégorisation: 2
+      entrée en vigueur: 2
+      écart: 1
+
+  # Budget de la Sécu 2027 + changements au 1er janvier : chaque réforme = risque d'erreur.
+  - id: reformes_paie_2027
+    name: "📜 LFSS 2027 & nouveautés paie"
+    queries:
+      - 'PLFSS 2027 paie'
+      - 'LFSS 2027 cotisations'
+      - '"1er janvier 2027" paie changements'
+      - '"prime de partage de la valeur" 2027'
+      - '"plafond de la sécurité sociale" 2027'
+      - 'SMIC revalorisation'
+    sources: [google_news, gdelt]
+    boost:
+      cotisations: 1.5
+      paie: 1.5
+      bulletin: 2
+      décret: 1.5
+      Journal officiel: 1.5
+      adopté: 1.5
+      Conseil constitutionnel: 1.5
+      rupture conventionnelle: 1
+      IJSS: 1
+    exclude: [retraités, pension de retraite]
+
+  # Nouvelles grilles et minima conventionnels : source n°1 d'erreurs de paie.
+  - id: conventions_collectives
+    name: "📚 Conventions collectives & minima"
+    queries:
+      - '"convention collective" nouvelle classification'
+      - '"minima conventionnels" revalorisation'
+      - '"accord de branche" salaires 2027'
+      - '"arrêté d''extension" avenant salaires'
+    sources: [google_news, gdelt]
+    boost:
+      classification: 2
+      minima: 2
+      avenant: 1.5
+      extension: 1.5
+      grille: 1.5
+      rétroactif: 2
+
+  # Politique de contrôle : plus de contrôles = plus d'entreprises qui veulent se sécuriser.
+  - id: controles_urssaf
+    name: "🔍 Contrôles URSSAF & DSN"
+    queries:
+      - 'URSSAF contrôles entreprises bilan'
+      - '"lutte contre la fraude" cotisations URSSAF'
+      - 'DSN nouveautés 2027'
+      - '"droit à l''erreur" URSSAF'
+    sources: [google_news, gdelt]
+    boost:
+      contrôle: 2
+      redressement: 2
+      DSN: 1.5
+      fraude: 1
+      montant: 1
