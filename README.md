@@ -18,7 +18,10 @@ copy .env.example .env   # puis renseigner HUNTER_API_KEY
 
 ```powershell
 python main.py --help
-python main.py news "intelligence artificielle" --limit 5
+python main.py news                                   # titres à la une
+python main.py news "intelligence artificielle" --limit 5 --since 24h
+python main.py news Stripe --include-links            # avec les liens (longs)
+python main.py hunter-credits                         # solde Hunter (gratuit)
 python main.py hunter-domain stripe.com -o contacts.csv
 python main.py prospect stripe.com --company Stripe -o fiche.json
 python main.py email-check jean.dupont@acme.fr marie.martin@acme.fr
@@ -27,8 +30,24 @@ python main.py email-check contact@acme.fr --first-name Jean --last-name Dupont
 
 `email-check` vérifie les adresses par un test SMTP sans envoi (port 25 sortant
 requis). Si une adresse n'existe pas, les variantes (prenom.nom, pnom, nom.prenom...)
-sont testées. Statuts : `valide`, `aucun`, `catch_all` (le domaine accepte tout,
-le test ne prouve rien), `inconnu` (serveur injoignable ou greylisting).
+sont testées. Les messageries grand public (Gmail, Outlook, Yahoo...) ne sont pas
+testées : statut `webmail` immédiat. Délai par serveur réglable (`SMTP_TIMEOUT`, 8 s).
+
+`hunter-verify` renvoie le détail de la vérification (SMTP, MX, webmail, jetable,
+sources...) et garde le résultat 30 jours en cache (`data/cache.sqlite`) : une
+adresse déjà vérifiée ne coûte pas de crédit.
+
+### Statuts d'email (communs à tous les outils, `core/email_status.py`)
+
+| Statut | Signification |
+|---|---|
+| `valide` | la boîte existe |
+| `invalide` | la boîte n'existe pas, ou syntaxe / domaine invalide |
+| `accept_all` | le domaine accepte toutes les adresses : impossible de confirmer |
+| `webmail` | messagerie grand public, non vérifiable par SMTP |
+| `jetable` | adresse temporaire (Hunter uniquement) |
+| `inconnu` | pas de réponse exploitable (blocage, délai dépassé...) |
+| `aucun` | aucune variante valide trouvée (`email_check`) |
 
 ## Serveur MCP
 

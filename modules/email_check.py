@@ -9,7 +9,9 @@ Si l'email testé n'existe pas, on génère les variantes probables à partir du
 prénom et du nom (prenom.nom, pnom, nom.prenom...) et on les teste toutes.
 
 Limites à connaître :
-  - certains domaines acceptent toutes les adresses (« catch-all ») : le test
+  - les messageries grand public (Gmail, Outlook, Yahoo...) bloquent ou faussent
+    ces tests : elles sont reconnues d'emblée (statut « webmail »), sans test ;
+  - certains domaines acceptent toutes les adresses (« accept_all ») : le test
     n'y prouve rien, on le signale au lieu de renvoyer de faux positifs ;
   - certains serveurs répondent « réessayez plus tard » (greylisting) ou
     refusent les connexions d'IP résidentielles : le statut est alors « inconnu » ;
@@ -19,7 +21,6 @@ Limites à connaître :
 import logging
 import re
 import smtplib
-import socket
 import unicodedata
 import uuid
 from typing import Annotated
@@ -29,13 +30,12 @@ import dns.resolver
 from pydantic import Field
 
 from core.config import settings
+from core.email_status import ACCEPT_ALL, AUCUN, INCONNU, INVALIDE, VALIDE, WEBMAIL, WEBMAIL_DOMAINS
 from core.registry import command
 
 log = logging.getLogger(__name__)
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-VALIDE, INVALIDE, INCONNU = "valide", "invalide", "inconnu"
 
 
 # --------------------------------------------------------------------------- #
@@ -45,7 +45,7 @@ VALIDE, INVALIDE, INCONNU = "valide", "invalide", "inconnu"
 def _mx_hosts(domain):
     """Serveurs mail du domaine, par ordre de priorité ([] si aucun)."""
     try:
-        answers = dns.resolver.resolve(domain, "MX", lifetime=settings.http_timeout)
+        answers = dns.resolver.resolve(domain, "MX", lifetime=settings.smtp_timeout)
         return [str(r.exchange).rstrip(".") for r in sorted(answers, key=lambda r: r.preference)]
     except (dns.resolver.NoAnswer, dns.resolver.NoNameservers):
         return [domain]  # pas de MX : la norme prévoit de tenter le domaine lui-même
@@ -85,8 +85,8 @@ class _DomainProbe:
         self.no_mail_domain = False
         self._cache = {}
         self._connect()
-        # Domaine catch-all ? On teste une adresse qui ne peut pas exister.
-        self.catch_all = self.check(f"verif-{uuid.uuid4().hex[:12]}@{domain}") == VALIDE
+        # Domaine accept_all ? On teste une adresse qui ne peut pas exister.
+        self.accept_all = self.check(f"verif-{uuid.uuid4().hex[:12]}@{domain}") == VALIDE
 
     def _connect(self):
         hosts = _mx_hosts(self.domain)
@@ -94,9 +94,9 @@ class _DomainProbe:
             self.no_mail_domain = True
             self.error = f"Le domaine {self.domain} n'existe pas ou n'a pas de serveur mail."
             return
-        for host in hosts[:3]:
+        for host in hosts[:2]:
             try:
-                smtp = smtplib.SMTP(host, 25, timeout=settings.http_timeout,
+                smtp = smtplib.SMTP(host, 25, timeout=settings.smtp_timeout,
                                     local_hostname=settings.smtp_helo_host or None)
                 smtp.ehlo_or_helo_if_needed()
                 code, msg = smtp.mail(settings.smtp_from)
@@ -187,8 +187,8 @@ def _verify_one(email, probe, first_name, last_name):
         return [_row(email, None, INVALIDE, None, probe.error)]
     if probe.smtp is None and probe.error:
         return [_row(email, None, INCONNU, None, probe.error)]
-    if probe.catch_all:
-        return [_row(email, email, "catch_all", "direct",
+    if probe.accept_all:
+        return [_row(email, email, ACCEPT_ALL, "direct",
                      "Le domaine accepte toutes les adresses : impossible de confirmer l'email.")]
 
     status = probe.check(email)
@@ -216,10 +216,10 @@ def _verify_one(email, probe, first_name, last_name):
         return [_row(email, None, INCONNU, None, probe.error or
                      "Le serveur n'a pas répondu clairement (greylisting ou blocage) : réessayer plus tard.")]
     if not candidates:
-        return [_row(email, None, "aucun", None,
+        return [_row(email, None, AUCUN, None,
                      "Aucun email n'a été trouvé (prénom et nom non déductibles de l'adresse : "
                      "les fournir pour tester les variantes).")]
-    return [_row(email, None, "aucun", None, "Aucun email n'a été trouvé")]
+    return [_row(email, None, AUCUN, None, "Aucun email n'a été trouvé")]
 
 
 @command("email_check", cost="Gratuit (test SMTP direct, sans API)")
@@ -239,11 +239,13 @@ def email_check(
     (prenom.nom, pnom, nom.prenom...) sont générées à partir du prénom et du nom et testées ;
     les variantes valides sont renvoyées.
     Chaque ligne contient : email_demande, email (trouvé ou null), statut, methode, message.
-    Statuts : "valide" ; "aucun" (aucun email n'a été trouvé) ; "catch_all" (le domaine accepte
-    toutes les adresses, le test ne prouve rien) ; "invalide" (syntaxe ou domaine sans serveur
-    mail) ; "inconnu" (serveur injoignable, IP bloquée ou réponse ambiguë : le message explique,
+    Statuts : "valide" ; "aucun" (aucun email n'a été trouvé) ; "accept_all" (le domaine accepte
+    toutes les adresses, le test ne prouve rien) ; "webmail" (Gmail, Outlook, Yahoo... : non
+    vérifiable par SMTP, aucun test fait) ; "invalide" (syntaxe ou domaine sans serveur mail) ;
+    "inconnu" (serveur injoignable, IP bloquée ou réponse ambiguë : le message explique,
     ne pas en conclure que l'adresse est fausse).
-    À préférer à hunter_verify quand on veut économiser des crédits Hunter.
+    Gratuit : à préférer à hunter_verify pour les adresses professionnelles.
+    Pour un webmail, seul hunter_verify (payant) peut donner une indication.
     """
     probes, rows = {}, []
     try:
@@ -253,6 +255,12 @@ def email_check(
                 rows.append(_row(raw, None, INVALIDE, None, "Syntaxe d'adresse email invalide."))
                 continue
             domain = email.split("@")[1].lower()
+            if domain in WEBMAIL_DOMAINS:
+                rows.append(_row(email, None, WEBMAIL, None,
+                                 f"{domain} est une messagerie grand public : elle bloque les tests "
+                                 "SMTP et ses adresses ne suivent pas de schéma prenom.nom. "
+                                 "Non vérifiable gratuitement."))
+                continue
             if domain not in probes:
                 probes[domain] = _DomainProbe(domain)
             rows += _verify_one(email, probes[domain], first_name, last_name)

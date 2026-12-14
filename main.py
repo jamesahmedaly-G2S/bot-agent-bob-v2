@@ -27,23 +27,31 @@ from core.http import APIError
 from core.registry import COMMANDS, load, run
 
 
-def output(rows, path=None):
-    """Affichage ou export centralisé : console, .json ou .csv."""
+def output(result, path=None):
+    """Affichage ou export centralisé : console, .json ou .csv.
+
+    Accepte une liste de lignes (list[dict]) ou un objet unique (dict).
+    """
+    rows = [result] if isinstance(result, dict) else result
+    if path and not path.endswith(".csv"):
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(result, f, ensure_ascii=False, indent=2)
+        print(f"{len(rows)} élément(s) enregistré(s) dans {path}")
+        return
+    # Console et CSV : les valeurs imbriquées (listes, objets) sont mises à plat en JSON.
+    rows = [{k: json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else v
+             for k, v in r.items()} for r in rows]
     if not path:
         for row in rows:
             print(" | ".join(f"{k}: {v}" for k, v in row.items() if v is not None))
         print(f"\n{len(rows)} résultat(s)")
-    elif path.endswith(".csv"):
+    else:
         fields = list(dict.fromkeys(k for r in rows for k in r))
         with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=fields)
             w.writeheader()
             w.writerows(rows)
         print(f"{len(rows)} ligne(s) enregistrée(s) dans {path}")
-    else:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(rows, f, ensure_ascii=False, indent=2)
-        print(f"{len(rows)} élément(s) enregistré(s) dans {path}")
 
 
 def _param_info(hint):
@@ -62,15 +70,20 @@ def _argparse_kwargs(hint, description):
     """Convertit un type Python en options argparse (list[str] -> nargs="+")."""
     if typing.get_origin(hint) is list:
         return {"type": typing.get_args(hint)[0], "nargs": "+", "help": description}
+    if hint is bool:
+        return {"action": "store_true", "help": description}
     return {"type": hint, "help": description}
 
 
 def _add_arguments(parser, func):
     hints = typing.get_type_hints(func, include_extras=True)
-    for name, param in inspect.signature(func).parameters.items():
+    for i, (name, param) in enumerate(inspect.signature(func).parameters.items()):
         kwargs = _argparse_kwargs(*_param_info(hints.get(name, str)))
         if param.default is inspect.Parameter.empty:
             parser.add_argument(name, **kwargs)
+        elif i == 0 and "action" not in kwargs:
+            # Premier paramètre facultatif : reste positionnel (ex. `news` ou `news Stripe`).
+            parser.add_argument(name, nargs="?", default=param.default, **kwargs)
         else:
             parser.add_argument(f"--{name.replace('_', '-')}", dest=name,
                                 default=param.default, **kwargs)

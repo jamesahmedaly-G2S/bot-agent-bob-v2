@@ -33,6 +33,7 @@ class Settings:
     # Vérification SMTP (modules/email_check.py)
     smtp_helo_host: str = os.getenv("SMTP_HELO_HOST", "")  # vide = nom de la machine
     smtp_from: str = os.getenv("SMTP_FROM", "")            # vide = expéditeur nul <>
+    smtp_timeout: int = int(os.getenv("SMTP_TIMEOUT", "8"))  # secondes, par serveur et par commande
 
 
 settings = Settings()
