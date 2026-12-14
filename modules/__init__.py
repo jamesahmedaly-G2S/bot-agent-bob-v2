@@ -1,10 +1,5 @@
-"""Découverte automatique : tout fichier .py de ce dossier est importé au démarrage."""
-
-import importlib
-import pkgutil
-
-
-def load_all():
-    for mod in pkgutil.iter_modules(__path__):
-        if not mod.name.startswith("_"):
-            importlib.import_module(f"{__name__}.{mod.name}")
+"""
+Modules fonctionnels. Tout fichier .py de ce dossier (sauf ceux commençant par _)
+est importé par core.registry.load() et ses fonctions @command deviennent
+des commandes CLI et des outils MCP.
+"""

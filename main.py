@@ -1,5 +1,5 @@
 """
-Point d'entrée unique de l'application.
+Point d'entrée en ligne de commande.
 
     python main.py --help
     python main.py news "intelligence artificielle" --limit 5
@@ -7,27 +7,24 @@ Point d'entrée unique de l'application.
     python main.py prospect stripe.com --company Stripe -o fiche.json
 
 Utilisable aussi depuis du code :
-    from main import run
+    from core.registry import load, run
+    load()
     articles = run("news", query="Stripe", limit=3)
+
+Les sous-commandes sont générées à partir des signatures des fonctions
+@command (voir core/registry.py) : rien à modifier ici pour un nouveau module.
 """
 
 import argparse
 import csv
+import inspect
 import json
 import sys
+import types
+import typing
 
-from core.registry import COMMANDS
 from core.http import APIError
-import modules
-
-modules.load_all()  # enregistre toutes les commandes trouvées dans modules/
-
-
-def run(name, **kwargs):
-    """Exécute une commande par son nom (usage programmatique)."""
-    if name not in COMMANDS:
-        raise KeyError(f"Commande inconnue : {name}. Disponibles : {', '.join(COMMANDS)}")
-    return COMMANDS[name]["func"](**kwargs)
+from core.registry import COMMANDS, load, run
 
 
 def output(rows, path=None):
@@ -49,20 +46,54 @@ def output(rows, path=None):
         print(f"{len(rows)} élément(s) enregistré(s) dans {path}")
 
 
+def _param_info(hint):
+    """Annotated[int | None, Field(description=...)] -> (int, "description")."""
+    description = None
+    if typing.get_origin(hint) is typing.Annotated:
+        hint, *meta = typing.get_args(hint)
+        description = next((getattr(m, "description", None) for m in meta
+                            if getattr(m, "description", None)), None)
+    if typing.get_origin(hint) in (typing.Union, types.UnionType):
+        hint = next(a for a in typing.get_args(hint) if a is not type(None))
+    return hint, description
+
+
+def _argparse_kwargs(hint, description):
+    """Convertit un type Python en options argparse (list[str] -> nargs="+")."""
+    if typing.get_origin(hint) is list:
+        return {"type": typing.get_args(hint)[0], "nargs": "+", "help": description}
+    return {"type": hint, "help": description}
+
+
+def _add_arguments(parser, func):
+    hints = typing.get_type_hints(func, include_extras=True)
+    for name, param in inspect.signature(func).parameters.items():
+        kwargs = _argparse_kwargs(*_param_info(hints.get(name, str)))
+        if param.default is inspect.Parameter.empty:
+            parser.add_argument(name, **kwargs)
+        else:
+            parser.add_argument(f"--{name.replace('_', '-')}", dest=name,
+                                default=param.default, **kwargs)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description="Outil de veille et de prospection")
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, cmd in sorted(COMMANDS.items()):
-        p = sub.add_parser(name, help=cmd["help"])
-        for flags, kwargs in cmd["args"]:
-            p.add_argument(*flags, **kwargs)
+    for cmd in sorted(COMMANDS.values(), key=lambda c: c.name):
+        summary = cmd.description.splitlines()[0]
+        p = sub.add_parser(cmd.cli_name, help=summary, description=cmd.description,
+                           formatter_class=argparse.RawDescriptionHelpFormatter)
+        p.set_defaults(_name=cmd.name)
+        _add_arguments(p, cmd.func)
         p.add_argument("-o", "--output", help="Fichier de sortie (.json ou .csv)")
     return parser
 
 
 def main(argv=None):
+    load()
     args = vars(build_parser().parse_args(argv))
-    name, out = args.pop("command"), args.pop("output")
+    args.pop("command")
+    name, out = args.pop("_name"), args.pop("output")
     try:
         output(run(name, **args), out)
     except (APIError, KeyError) as e:

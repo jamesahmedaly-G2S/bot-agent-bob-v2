@@ -2,11 +2,16 @@
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+# Racine du projet, indépendante du dossier courant (un client MCP lance le
+# serveur depuis son propre dossier, pas depuis celui du projet).
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
-def _load_dotenv(path=".env"):
+def _load_dotenv(path=PROJECT_ROOT / ".env"):
     """Charge un fichier .env simple (CLE=valeur) sans dépendance externe."""
-    if not os.path.exists(path):
+    if not path.exists():
         return
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -25,6 +30,9 @@ class Settings:
     http_timeout: int = int(os.getenv("HTTP_TIMEOUT", "15"))
     news_lang: str = os.getenv("NEWS_LANG", "fr")
     news_country: str = os.getenv("NEWS_COUNTRY", "FR")
+    # Vérification SMTP (modules/email_check.py)
+    smtp_helo_host: str = os.getenv("SMTP_HELO_HOST", "")  # vide = nom de la machine
+    smtp_from: str = os.getenv("SMTP_FROM", "")            # vide = expéditeur nul <>
 
 
 settings = Settings()

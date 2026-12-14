@@ -1,0 +1,15 @@
+[project]
+name = "agent-bob"
+version = "0.2.0"
+description = "Outil de veille et de prospection, utilisable en CLI et comme serveur MCP"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.31",
+    "pydantic>=2.0",
+    "dnspython>=2.4",
+    "mcp>=2.3,<3",
+]
+
+[tool.uv]
+package = false
