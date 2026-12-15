@@ -37,6 +37,67 @@ testées : statut `webmail` immédiat. Délai par serveur réglable (`SMTP_TIMEO
 sources...) et garde le résultat 30 jours en cache (`data/cache.sqlite`) : une
 adresse déjà vérifiée ne coûte pas de crédit.
 
+### Modèles d'emails
+
+```powershell
+python main.py lister-templates --categorie prospection --langue fr
+python main.py get-template relance_1_fr
+python main.py verifier-variables-email "Bonjour {{prenom}}"
+```
+
+Parcours de l'IA : `lister_templates` (métadonnées seulement) → `get_template` (sujet
+et corps avec des `{{variables}}`) → rédaction → `verifier_variables_email` (vérifie
+qu'il ne reste aucune `{{variable}}`).
+
+Les modèles sont dans `templates/email_templates.json` (champs : `code`, `titre`,
+`categorie`, `langue`, `secteur`, `ton`, `sujet`, `corps`, `variables`, `actif`).
+Variables : `{{nom_variable}}` en minuscules, sans accents. Le test
+`test_jeu_de_donnees_coherent` vérifie que les variables déclarées correspondent au texte.
+
+Backend interchangeable (`core/template_store.py`) via `TEMPLATES_BACKEND=json|sqlite`.
+Pour passer en SQLite à partir du JSON :
+
+```powershell
+python -c "from core.template_store import *; SQLiteTemplateStore().save(JsonTemplateStore().all())"
+```
+
+Pour MySQL / PostgreSQL : écrire une classe avec une méthode `all()` et l'ajouter à `get_store()`.
+
+### Signatures email
+
+```powershell
+python main.py rendre-signature-email signature_exemple
+python main.py rendre-signature-email signature_exemple --overrides '{"telephone": null}'
+python main.py assembler-email-complet "Sujet" "Bonjour Jean,`n`nMerci." signature_exemple -o email.json
+```
+
+Signatures dans `templates/signatures.json` (champs : `code`, `formule_politesse`,
+`nom_complet`, `poste`, `organisation`, `organisation_url`, `telephone`, `lien_agenda`,
+`logo_url` en HTTPS, `logo_alt`, `logo_width` (110 par défaut), `logo_height`, `accent_color`,
+`organisation_segments`). La formule de politesse est affichée telle quelle, suivie d'une
+ligne de séparation ; le poste et l'organisation sont sur la même ligne.
+`organisation_segments` met en forme le nom de l'organisation mot par mot :
+`[{"texte": "Groupe "}, {"texte": "Social", "gras": true, "couleur": "accent"}, ...]`
+(`couleur` : `#RRGGBB` ou `accent`). Leur texte assemblé doit être égal à `organisation`.
+Le rendu (`core/signature.py`) est déterministe : texte brut + `<table>` à CSS inline
+compatible clients mail, valeurs échappées, liens limités à http(s).
+
+`assembler_email_complet(sujet, corps_brut, signature_code)` impose seul la mise en
+page : l'IA ne fournit que le sujet et le corps en texte simple. Gabarit HTML figé
+(`<table>` de 600 px max, styles inline sur chaque `<td>` et `<img>`), dans un ordre
+immuable : corps (paragraphes `<p>` identiques), puis formule de politesse, identité,
+téléphone (si renseigné), logo (`width` et `height` fixes). Une signature déjà écrite
+par l'IA à la fin du corps est retirée (`signature_retiree`). Renvoie aussi
+`variables_restantes` et `pret_pour_envoi`. Parcours complet de l'IA :
+`lister_templates` → `get_template` → rédaction → `assembler_email_complet`.
+
+## Tests
+
+```powershell
+python -m pip install pytest
+python -m pytest
+```
+
 ### Statuts d'email (communs à tous les outils, `core/email_status.py`)
 
 | Statut | Signification |

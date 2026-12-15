@@ -42,15 +42,31 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # Test SMTP
 # --------------------------------------------------------------------------- #
 
+_DNS_ATTEMPTS = 2
+
+
+class _DNSUnavailable(Exception):
+    """Le DNS n'a pas répondu : on ne sait rien du domaine."""
+
+
 def _mx_hosts(domain):
-    """Serveurs mail du domaine, par ordre de priorité ([] si aucun)."""
-    try:
-        answers = dns.resolver.resolve(domain, "MX", lifetime=settings.smtp_timeout)
-        return [str(r.exchange).rstrip(".") for r in sorted(answers, key=lambda r: r.preference)]
-    except (dns.resolver.NoAnswer, dns.resolver.NoNameservers):
-        return [domain]  # pas de MX : la norme prévoit de tenter le domaine lui-même
-    except (dns.resolver.NXDOMAIN, dns.exception.Timeout):
-        return []
+    """Serveurs mail du domaine, par ordre de priorité ([] si le domaine n'existe pas).
+
+    Lève _DNSUnavailable si le DNS ne répond pas (délai dépassé, panne) : ce n'est
+    pas une preuve que le domaine n'existe pas.
+    """
+    for attempt in range(1, _DNS_ATTEMPTS + 1):
+        try:
+            answers = dns.resolver.resolve(domain, "MX", lifetime=settings.smtp_timeout)
+            return [str(r.exchange).rstrip(".") for r in sorted(answers, key=lambda r: r.preference)]
+        except dns.resolver.NoAnswer:
+            return [domain]  # pas de MX : la norme prévoit de tenter le domaine lui-même
+        except dns.resolver.NXDOMAIN:
+            return []
+        except dns.exception.DNSException as e:
+            log.warning("DNS %s, essai %d/%d : %s", domain, attempt, _DNS_ATTEMPTS, e)
+            error = e
+    raise _DNSUnavailable(str(error)) from error
 
 
 _UNKNOWN_USER = re.compile(
@@ -59,17 +75,23 @@ _UNKNOWN_USER = re.compile(
     r"n'existe pas|inconnu", re.I)
 
 
+# Microsoft 365 refuse ainsi les destinataires absents de l'annuaire du domaine.
+_M365_UNKNOWN_USER = re.compile(r"5\.4\.1\s+Recipient address rejected: Access denied", re.I)
+
+
 def _classify(code, msg):
     """Interprète la réponse au RCPT TO.
 
-    Seul un refus qui porte sur la boîte (code étendu 5.1.x ou message explicite)
-    signifie « adresse inexistante ». Un 5.7.x (IP bloquée, anti-spam) ne dit rien
+    Seul un refus qui porte sur la boîte (code étendu 5.1.x, message explicite, ou
+    5.4.1 de Microsoft 365) signifie « adresse inexistante ». Un 5.7.x (IP bloquée, anti-spam) ne dit rien
     sur l'adresse : il donne INCONNU, pour ne pas conclure à tort.
     """
     if code in (250, 251):
         return VALIDE
     if 500 <= code < 600:
         text = msg.decode(errors="replace")
+        if _M365_UNKNOWN_USER.match(text):
+            return INVALIDE
         if re.match(r"5\.1\.\d+", text) or (not re.match(r"5\.\d+\.\d+", text) and _UNKNOWN_USER.search(text)):
             return INVALIDE
     return INCONNU
@@ -89,10 +111,15 @@ class _DomainProbe:
         self.accept_all = self.check(f"verif-{uuid.uuid4().hex[:12]}@{domain}") == VALIDE
 
     def _connect(self):
-        hosts = _mx_hosts(self.domain)
+        try:
+            hosts = _mx_hosts(self.domain)
+        except _DNSUnavailable:
+            self.error = (f"Le DNS n'a pas répondu pour {self.domain} : impossible de conclure, "
+                          "réessayer plus tard.")
+            return
         if not hosts:
             self.no_mail_domain = True
-            self.error = f"Le domaine {self.domain} n'existe pas ou n'a pas de serveur mail."
+            self.error = f"Le domaine {self.domain} n'existe pas."
             return
         for host in hosts[:2]:
             try:
@@ -241,8 +268,8 @@ def email_check(
     Chaque ligne contient : email_demande, email (trouvé ou null), statut, methode, message.
     Statuts : "valide" ; "aucun" (aucun email n'a été trouvé) ; "accept_all" (le domaine accepte
     toutes les adresses, le test ne prouve rien) ; "webmail" (Gmail, Outlook, Yahoo... : non
-    vérifiable par SMTP, aucun test fait) ; "invalide" (syntaxe ou domaine sans serveur mail) ;
-    "inconnu" (serveur injoignable, IP bloquée ou réponse ambiguë : le message explique,
+    vérifiable par SMTP, aucun test fait) ; "invalide" (syntaxe ou domaine inexistant) ;
+    "inconnu" (DNS ou serveur injoignable, IP bloquée ou réponse ambiguë : le message explique,
     ne pas en conclure que l'adresse est fausse).
     Gratuit : à préférer à hunter_verify pour les adresses professionnelles.
     Pour un webmail, seul hunter_verify (payant) peut donner une indication.

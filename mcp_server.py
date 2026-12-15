@@ -8,13 +8,28 @@ ajouter un module. Ne jamais écrire sur stdout (print) : en stdio, stdout est
 réservé au protocole MCP. Les journaux partent sur stderr via logging.
 """
 
+import functools
 import logging
 import sys
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
 from mcp.types import ToolAnnotations
 
+from core.errors import ToolError
 from core.registry import load
+
+
+def _expose_errors(func):
+    """Convertit nos erreurs métier en ToolError MCP : sans cela, le SDK masque le
+    message (« Error executing tool x ») et l'IA ne sait pas quoi corriger."""
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except ToolError as e:
+            raise MCPToolError(str(e)) from e
+    return wrapper
 
 logging.basicConfig(stream=sys.stderr, level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s : %(message)s")
@@ -32,7 +47,7 @@ server = MCPServer(
 
 for cmd in load().values():
     server.add_tool(
-        cmd.func,
+        _expose_errors(cmd.func),
         name=cmd.name,
         description=cmd.description,
         annotations=ToolAnnotations(

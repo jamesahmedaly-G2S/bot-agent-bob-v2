@@ -1,0 +1,98 @@
+[
+  {
+    "code": "prospection_fr_generique",
+    "titre": "Premier contact - générique",
+    "categorie": "prospection",
+    "langue": "fr",
+    "secteur": null,
+    "ton": "pro",
+    "sujet": "{{entreprise}} : une idée pour {{objectif}}",
+    "corps": "Bonjour {{prenom}},\n\nJe me permets de vous contacter car j'ai vu que {{entreprise}} {{accroche}}.\n\nChez {{expediteur_entreprise}}, nous aidons des équipes comme la vôtre à {{objectif}}.\n\nSeriez-vous disponible pour un échange de 15 minutes la semaine prochaine ?\n\nBien cordialement,\n{{expediteur_nom}}",
+    "variables": ["entreprise", "objectif", "prenom", "accroche", "expediteur_entreprise", "expediteur_nom"],
+    "actif": true
+  },
+  {
+    "code": "prospection_fr_saas",
+    "titre": "Premier contact - éditeur SaaS",
+    "categorie": "prospection",
+    "langue": "fr",
+    "secteur": "saas",
+    "ton": "direct",
+    "sujet": "{{prenom}}, réduire le churn chez {{entreprise}}",
+    "corps": "Bonjour {{prenom}},\n\nLes éditeurs SaaS que nous accompagnons ont réduit leur taux de désabonnement de {{chiffre_cle}} en moyenne.\n\nEst-ce un sujet pour {{entreprise}} en ce moment ?\n\n{{expediteur_nom}}",
+    "variables": ["prenom", "entreprise", "chiffre_cle", "expediteur_nom"],
+    "actif": true
+  },
+  {
+    "code": "relance_1_fr",
+    "titre": "Première relance",
+    "categorie": "relance_1",
+    "langue": "fr",
+    "secteur": null,
+    "ton": "pro",
+    "sujet": "Re : {{sujet_initial}}",
+    "corps": "Bonjour {{prenom}},\n\nJe reviens vers vous au sujet de mon message du {{date_premier_contact}}. Avez-vous eu l'occasion d'y jeter un œil ?\n\nBien cordialement,\n{{expediteur_nom}}",
+    "variables": ["sujet_initial", "prenom", "date_premier_contact", "expediteur_nom"],
+    "actif": true
+  },
+  {
+    "code": "relance_2_fr",
+    "titre": "Deuxième et dernière relance",
+    "categorie": "relance_2",
+    "langue": "fr",
+    "secteur": null,
+    "ton": "cordial",
+    "sujet": "Dernier message, {{prenom}}",
+    "corps": "Bonjour {{prenom}},\n\nJe ne veux pas encombrer votre boîte mail : ce sera mon dernier message. Si le sujet devient d'actualité pour {{entreprise}}, je reste disponible.\n\nBelle journée,\n{{expediteur_nom}}",
+    "variables": ["prenom", "entreprise", "expediteur_nom"],
+    "actif": true
+  },
+  {
+    "code": "apres_rdv_fr",
+    "titre": "Suivi après rendez-vous",
+    "categorie": "apres_rdv",
+    "langue": "fr",
+    "secteur": null,
+    "ton": "pro",
+    "sujet": "Suite à notre échange du {{date_rdv}}",
+    "corps": "Bonjour {{prenom}},\n\nMerci pour notre échange du {{date_rdv}}. Comme convenu, voici les prochaines étapes :\n\n{{prochaines_etapes}}\n\nBien cordialement,\n{{expediteur_nom}}",
+    "variables": ["date_rdv", "prenom", "prochaines_etapes", "expediteur_nom"],
+    "actif": true
+  },
+  {
+    "code": "prospection_en_generic",
+    "titre": "First outreach - generic",
+    "categorie": "prospection",
+    "langue": "en",
+    "secteur": null,
+    "ton": "pro",
+    "sujet": "Quick idea for {{entreprise}}",
+    "corps": "Hi {{prenom}},\n\nI noticed that {{entreprise}} {{accroche}}.\n\nAt {{expediteur_entreprise}}, we help teams like yours {{objectif}}.\n\nWould you be open to a 15-minute call next week?\n\nBest regards,\n{{expediteur_nom}}",
+    "variables": ["entreprise", "prenom", "accroche", "expediteur_entreprise", "objectif", "expediteur_nom"],
+    "actif": true
+  },
+  {
+    "code": "relance_1_en",
+    "titre": "First follow-up",
+    "categorie": "relance_1",
+    "langue": "en",
+    "secteur": null,
+    "ton": "pro",
+    "sujet": "Re: {{sujet_initial}}",
+    "corps": "Hi {{prenom}},\n\nJust following up on my email from {{date_premier_contact}}. Did you have a chance to take a look?\n\nBest,\n{{expediteur_nom}}",
+    "variables": ["sujet_initial", "prenom", "date_premier_contact", "expediteur_nom"],
+    "actif": true
+  },
+  {
+    "code": "prospection_fr_ancien",
+    "titre": "Ancien modèle de prospection (désactivé)",
+    "categorie": "prospection",
+    "langue": "fr",
+    "secteur": null,
+    "ton": "pro",
+    "sujet": "Présentation de {{expediteur_entreprise}}",
+    "corps": "Madame, Monsieur,\n\nNous souhaitons vous présenter {{expediteur_entreprise}}.\n\n{{expediteur_nom}}",
+    "variables": ["expediteur_entreprise", "expediteur_nom"],
+    "actif": false
+  }
+]

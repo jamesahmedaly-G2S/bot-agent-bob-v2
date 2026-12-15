@@ -23,7 +23,7 @@ def prospect(
     """Construit une fiche prospect : contacts de l'entreprise (Hunter.io) et dernières actualités (Google News).
 
     À utiliser pour préparer une prise de contact avec une entreprise.
-    Chaque ligne a un champ "type" : "contact" (email, nom, poste...) ou "actu" (titre, source, date, lien).
+    Chaque ligne a un champ "type" : "contact" (email, nom, poste...) ou "actu" (titre, source, date).
     """
     name = company or domain.split(".")[0]
     rows = [{"type": "contact", **c} for c in domain_search(domain, limit=limit)]

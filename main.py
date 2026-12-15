@@ -23,7 +23,7 @@ import sys
 import types
 import typing
 
-from core.http import APIError
+from core.errors import ToolError
 from core.registry import COMMANDS, load, run
 
 
@@ -66,8 +66,21 @@ def _param_info(hint):
     return hint, description
 
 
+def _json_object(value):
+    """Argument CLI de type objet, écrit en JSON : '{"telephone": null}'."""
+    try:
+        parsed = json.loads(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(f"JSON invalide : {e}")
+    if not isinstance(parsed, dict):
+        raise argparse.ArgumentTypeError("un objet JSON est attendu, ex. '{\"telephone\": null}'")
+    return parsed
+
+
 def _argparse_kwargs(hint, description):
     """Convertit un type Python en options argparse (list[str] -> nargs="+")."""
+    if hint is dict or typing.get_origin(hint) is dict:
+        return {"type": _json_object, "metavar": "JSON", "help": description}
     if typing.get_origin(hint) is list:
         return {"type": typing.get_args(hint)[0], "nargs": "+", "help": description}
     if hint is bool:
@@ -75,14 +88,14 @@ def _argparse_kwargs(hint, description):
     return {"type": hint, "help": description}
 
 
-def _add_arguments(parser, func):
-    hints = typing.get_type_hints(func, include_extras=True)
-    for i, (name, param) in enumerate(inspect.signature(func).parameters.items()):
+def _add_arguments(parser, cmd):
+    hints = typing.get_type_hints(cmd.func, include_extras=True)
+    for name, param in inspect.signature(cmd.func).parameters.items():
         kwargs = _argparse_kwargs(*_param_info(hints.get(name, str)))
         if param.default is inspect.Parameter.empty:
             parser.add_argument(name, **kwargs)
-        elif i == 0 and "action" not in kwargs:
-            # Premier paramètre facultatif : reste positionnel (ex. `news` ou `news Stripe`).
+        elif name in cmd.cli_positional:
+            # Facultatif mais positionnel (ex. `news` ou `news Stripe`).
             parser.add_argument(name, nargs="?", default=param.default, **kwargs)
         else:
             parser.add_argument(f"--{name.replace('_', '-')}", dest=name,
@@ -97,7 +110,7 @@ def build_parser():
         p = sub.add_parser(cmd.cli_name, help=summary, description=cmd.description,
                            formatter_class=argparse.RawDescriptionHelpFormatter)
         p.set_defaults(_name=cmd.name)
-        _add_arguments(p, cmd.func)
+        _add_arguments(p, cmd)
         p.add_argument("-o", "--output", help="Fichier de sortie (.json ou .csv)")
     return parser
 
@@ -109,7 +122,7 @@ def main(argv=None):
     name, out = args.pop("_name"), args.pop("output")
     try:
         output(run(name, **args), out)
-    except (APIError, KeyError) as e:
+    except (ToolError, KeyError) as e:
         print(f"Erreur : {e}", file=sys.stderr)
         return 1
     return 0

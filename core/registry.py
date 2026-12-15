@@ -33,6 +33,7 @@ class Command:
     description: str   # docstring de la fonction (+ coût éventuel)
     read_only: bool    # True si l'outil ne modifie rien (lecture seule)
     cost: str | None   # coût éventuel (crédits d'API, etc.)
+    cli_positional: tuple = ()  # paramètres facultatifs à garder positionnels en CLI
 
     @property
     def cli_name(self):
@@ -40,8 +41,12 @@ class Command:
         return self.name.replace("_", "-")
 
 
-def command(name, read_only=True, cost=None):
-    """Décorateur qui enregistre une fonction comme commande / outil."""
+def command(name, read_only=True, cost=None, cli_positional=()):
+    """Décorateur qui enregistre une fonction comme commande / outil.
+
+    cli_positional : noms de paramètres facultatifs à accepter sans --option en CLI
+    (ex. ("query",) pour écrire `news Stripe` comme `news`). Sans effet côté MCP.
+    """
     def decorator(func):
         if name in COMMANDS:
             raise ValueError(f"Commande en double : {name}")
@@ -49,7 +54,7 @@ def command(name, read_only=True, cost=None):
         if not doc:
             raise ValueError(f"La commande {name} doit avoir une docstring (lue par l'IA).")
         description = f"{doc}\n\nCoût : {cost}" if cost else doc
-        COMMANDS[name] = Command(name, func, description, read_only, cost)
+        COMMANDS[name] = Command(name, func, description, read_only, cost, tuple(cli_positional))
         return func
     return decorator
 

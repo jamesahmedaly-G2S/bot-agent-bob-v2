@@ -34,6 +34,10 @@ class Settings:
     smtp_helo_host: str = os.getenv("SMTP_HELO_HOST", "")  # vide = nom de la machine
     smtp_from: str = os.getenv("SMTP_FROM", "")            # vide = expéditeur nul <>
     smtp_timeout: int = int(os.getenv("SMTP_TIMEOUT", "8"))  # secondes, par serveur et par commande
+    # Modèles d'emails (core/template_store.py)
+    templates_backend: str = os.getenv("TEMPLATES_BACKEND", "json")  # json | sqlite
+    templates_path: str = os.getenv("TEMPLATES_PATH", "")             # vide = emplacement par défaut
+    signatures_path: str = os.getenv("SIGNATURES_PATH", "")           # vide = templates/signatures.json
 
 
 settings = Settings()

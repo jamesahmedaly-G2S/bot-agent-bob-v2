@@ -1,0 +1,23 @@
+[
+  {
+    "code": "signature_g2s",
+    "formule_politesse": "Bien cordialement",
+    "nom_complet": "Camille Martin",
+    "poste": "Chargée de développement commercial",
+    "organisation": "Groupe Social et Sociétal",
+    "organisation_segments": [
+      {"texte": "Groupe "},
+      {"texte": "Social", "gras": true, "couleur": "accent"},
+      {"texte": " et "},
+      {"texte": "Sociétal", "gras": true, "couleur": "#222222"}
+    ],
+    "organisation_url": "https://groupe-2s.com",
+    "telephone": null,
+    "lien_agenda": null,
+    "logo_url": "",
+    "logo_alt": "Groupe Social Sociétal",
+    "logo_width": 125,
+    "logo_height": 113,
+    "accent_color": "#E67E22"
+  }
+]

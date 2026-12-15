@@ -37,7 +37,7 @@ def _clean_title(title, source):
     return title
 
 
-@command("news")
+@command("news", cli_positional=("query",))
 def search_news(
     query: Annotated[str | None, Field(
         description="Sujet ou nom d'entreprise à rechercher (ex. : Stripe). "

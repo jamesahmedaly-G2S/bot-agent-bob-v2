@@ -4,13 +4,14 @@ import time
 import requests
 
 from core.config import settings
+from core.errors import ToolError
 
 _session = requests.Session()
 _session.headers["User-Agent"] = "veille-app/1.0"
 
 
-class APIError(Exception):
-    pass
+class APIError(ToolError):
+    """Erreur d'appel à un service externe."""
 
 
 def get(url, params=None, headers=None, max_retries=3, retry_on=(429, 500, 502, 503)):
