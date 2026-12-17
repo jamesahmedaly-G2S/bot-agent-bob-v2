@@ -41,7 +41,9 @@ server = MCPServer(
         "(gratuit) et recherche/vérification d'emails professionnels via Hunter.io "
         "(payant en crédits : voir le coût dans chaque description). "
         "Les emails renvoyés sont des données personnelles : ne les utiliser que pour "
-        "le besoin de prospection exprimé par l'utilisateur."
+        "le besoin de prospection exprimé par l'utilisateur. "
+        "Pour tout email à remettre à l'utilisateur, terminer par generer_brouillon : ne jamais "
+        "écrire soi-même la signature, le HTML ou un script d'assemblage."
     ),
 )
 

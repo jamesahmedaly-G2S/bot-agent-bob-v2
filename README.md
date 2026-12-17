@@ -66,9 +66,9 @@ Pour MySQL / PostgreSQL : écrire une classe avec une méthode `all()` et l'ajou
 ### Signatures email
 
 ```powershell
-python main.py rendre-signature-email signature_exemple
-python main.py rendre-signature-email signature_exemple --overrides '{"telephone": null}'
-python main.py assembler-email-complet "Sujet" "Bonjour Jean,`n`nMerci." signature_exemple -o email.json
+python main.py rendre-signature-email signature_g2s
+python main.py rendre-signature-email signature_g2s --overrides '{"telephone": null}'
+python main.py assembler-email-complet "Sujet" "Bonjour Jean,`n`nMerci." signature_g2s -o email.json
 ```
 
 Signatures dans `templates/signatures.json` (champs : `code`, `formule_politesse`,
@@ -89,7 +89,45 @@ immuable : corps (paragraphes `<p>` identiques), puis formule de politesse, iden
 téléphone (si renseigné), logo (`width` et `height` fixes). Une signature déjà écrite
 par l'IA à la fin du corps est retirée (`signature_retiree`). Renvoie aussi
 `variables_restantes` et `pret_pour_envoi`. Parcours complet de l'IA :
-`lister_templates` → `get_template` → rédaction → `assembler_email_complet`.
+`lister_templates` → `get_template` → rédaction → `generer_brouillon`.
+
+### Brouillons
+
+```powershell
+python main.py generer-brouillon jean@exemple.fr "Sujet" "Bonjour Jean,`n`nMerci."
+```
+
+`generer_brouillon` crée un fichier `.eml` complet (texte, HTML, signature, logo joint) et un
+aperçu `.html`. Il n'envoie rien. Si la signature, le logo, une variable ou une adresse pose
+problème, aucun fichier n'est créé et l'erreur indique quoi corriger.
+
+- **Dossier** : `Documents\Agent Bob\Brouillons` de l'utilisateur, même si Windows a déplacé
+  Documents vers OneDrive. Modifiable avec `BROUILLONS_DIR` dans `.env`.
+- **Signature** : celle de `SIGNATURE_DEFAUT` (`.env` du poste), ou l'unique signature de
+  `signatures.json`. S'il y en a plusieurs sans réglage, l'outil refuse de deviner.
+- **Logo** : PNG indiqué par `logo_fichier`, relatif à `signatures.json`.
+- **Gmail** : avec `deposer_gmail`, Bob dépose lui-même le brouillon, le relit dans Gmail et le
+  supprime s'il diffère du `.eml`. `pour_gmail` n'est qu'un secours pour un connecteur tiers :
+  l'IA recopie alors le contenu, sans contrôle de Bob.
+
+#### Connexion à Gmail
+
+Une seule fois pour l'entreprise, dans [Google Cloud](https://console.cloud.google.com/)
+(administrateur Google Workspace, ou personne autorisée) :
+
+1. Créer un projet et y activer **Gmail API**.
+2. Configurer l'écran de consentement OAuth avec le type d'utilisateurs **Interne**.
+3. Créer un identifiant **ID client OAuth**, type **Application de bureau**, et télécharger le JSON.
+
+Sur chaque poste, depuis le dossier du projet :
+
+1. Enregistrer ce JSON sous `%LOCALAPPDATA%\agent-bob\gmail_client.json` (jamais dans le dépôt Git).
+2. Lancer `.\.venv\Scripts\python.exe -m core.gmail`, puis accepter dans le navigateur avec son
+   compte professionnel.
+
+Droit demandé : `gmail.compose` (le plus réduit permettant les brouillons). Google y inclut l'envoi,
+mais Bob ne contient aucune fonction d'envoi. L'autorisation est chiffrée par Windows pour
+l'utilisateur du poste. Pour la retirer : même commande avec `--deconnecter`.
 
 ## Tests
 

@@ -38,6 +38,9 @@ class Settings:
     templates_backend: str = os.getenv("TEMPLATES_BACKEND", "json")  # json | sqlite
     templates_path: str = os.getenv("TEMPLATES_PATH", "")             # vide = emplacement par défaut
     signatures_path: str = os.getenv("SIGNATURES_PATH", "")           # vide = templates/signatures.json
+    # Brouillons (core/brouillon.py), propres à chaque poste
+    signature_defaut: str = os.getenv("SIGNATURE_DEFAUT", "")         # code de la signature de l'utilisateur
+    brouillons_dir: str = os.getenv("BROUILLONS_DIR", "")             # vide = Documents\Agent Bob\Brouillons
 
 
 settings = Settings()

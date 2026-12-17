@@ -80,6 +80,8 @@ class Signature:
     # [{"texte": "Groupe "}, {"texte": "Social", "gras": true, "couleur": "accent"}, ...]
     # couleur : "#RRGGBB" ou "accent" (= accent_color). Le texte assemblé doit valoir `organisation`.
     organisation_segments: list[dict] | None = None
+    # PNG joint aux brouillons, chemin relatif à signatures.json (voir core/brouillon.py).
+    logo_fichier: str | None = None
 
     @classmethod
     def from_dict(cls, data):
@@ -112,7 +114,7 @@ class Signature:
 
 
 OVERRIDABLE_FIELDS = tuple(f.name for f in fields(Signature)
-                           if f.name not in ("code", "organisation_segments"))
+                           if f.name not in ("code", "organisation_segments", "logo_fichier"))
 OPTIONAL_FIELDS = ("organisation_url", "telephone", "lien_agenda")
 
 
