@@ -32,6 +32,13 @@ def output(result, path=None):
 
     Accepte une liste de lignes (list[dict]) ou un objet unique (dict).
     """
+    if not isinstance(result, (dict, list)):  # valeur simple (ex. : true / false)
+        text = json.dumps(result, ensure_ascii=False)
+        if path:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        print(text)
+        return
     rows = [result] if isinstance(result, dict) else result
     if path and not path.endswith(".csv"):
         with open(path, "w", encoding="utf-8") as f:

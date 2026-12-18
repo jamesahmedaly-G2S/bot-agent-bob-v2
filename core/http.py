@@ -32,8 +32,25 @@ def get(url, params=None, headers=None, max_retries=3, retry_on=(429, 500, 502, 
     raise APIError("Nombre maximal de tentatives atteint.")
 
 
-def get_json(url, **kwargs):
-    resp = get(url, **kwargs)
+def post(url, json=None, data=None, headers=None, max_retries=3, retry_on=(429, 500, 502, 503)):
+    """POST avec nouvelles tentatives ; renvoie l'objet Response."""
+    for attempt in range(1, max_retries + 1):
+        try:
+            resp = _session.post(url, json=json, data=data, headers=headers, timeout=settings.http_timeout)
+        except requests.RequestException as e:
+            if attempt == max_retries:
+                raise APIError(f"Erreur réseau : {e}") from e
+            time.sleep(2 ** attempt)
+            continue
+        if resp.status_code in retry_on and attempt < max_retries:
+            time.sleep(2 ** attempt)
+            continue
+        return resp
+    raise APIError("Nombre maximal de tentatives atteint.")
+
+
+def get_json(url, method="GET", **kwargs):
+    resp = post(url, **kwargs) if method == "POST" else get(url, **kwargs)
     try:
         payload = resp.json()
     except ValueError:

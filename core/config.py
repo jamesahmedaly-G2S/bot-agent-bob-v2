@@ -41,6 +41,11 @@ class Settings:
     # Brouillons (core/brouillon.py), propres à chaque poste
     signature_defaut: str = os.getenv("SIGNATURE_DEFAUT", "")         # code de la signature de l'utilisateur
     brouillons_dir: str = os.getenv("BROUILLONS_DIR", "")             # vide = Documents\Agent Bob\Brouillons
+    # Recherche web (modules/web.py) : brave | tavily | serper
+    web_search_provider: str = os.getenv("WEB_SEARCH_PROVIDER", "brave")
+    web_search_api_key: str = os.getenv("WEB_SEARCH_API_KEY", "")
+    # Fichier maître des prospects (modules/prospects.py)
+    prospects_xlsx: str = os.getenv("PROSPECTS_XLSX", "")             # vide = G2S_Prospects_Charges_Sociales.xlsx du projet
 
 
 settings = Settings()
